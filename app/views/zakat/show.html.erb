@@ -1,0 +1,31 @@
+<div class="space-y-4 pb-6 lg:pb-12">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+        <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+      </div>
+      <p class="text-sm text-secondary mt-1">
+        <%= t(".assessed_on", date: l(Date.iso8601(@snapshot["assessed_on"]), format: :long)) %>
+        &middot; <%= t(".subtitle") %>
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <%= render DS::Link.new(text: t(".add_asset"), href: new_other_asset_path(return_to: zakat_path), variant: "outline", icon: "plus", frame: :modal) %>
+      <% if @saved_count.positive? %>
+        <%= render DS::Link.new(text: t(".saved_assessments", count: @saved_count), variant: "outline", href: zakat_assessments_path, icon: "history") %>
+      <% end %>
+      <%= render DS::Button.new(text: t(".save"), variant: "primary", icon: "save", href: zakat_assessments_path, method: :post) %>
+    </div>
+  </header>
+
+  <% if @snapshot["lines"].empty? %>
+    <%= render DS::Card.new do %>
+      <p class="text-sm text-secondary"><%= t(".empty") %></p>
+    <% end %>
+  <% end %>
+
+  <%= render "zakat/result", snapshot: @snapshot, editable: true %>
+
+  <%= render "zakat/sources/panel" %>
+</div>

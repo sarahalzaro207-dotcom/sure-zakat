@@ -1,0 +1,50 @@
+<%# locals: (passages:, error:, query:) %>
+<div class="space-y-3 group-aria-busy:opacity-50">
+  <% if error %>
+    <% code = error.is_a?(Symbol) ? error : error.failure_code %>
+    <%= render DS::Alert.new(message: zakat_source_error_message(error), variant: code.in?(%i[blank_query local_rate_limited rate_limited]) ? :warning : :error) %>
+    <% if error.respond_to?(:request_id) && error.request_id.present? %>
+      <p class="text-xs text-subdued"><%= t("zakat.sources.request_id", id: error.request_id) %></p>
+    <% end %>
+  <% elsif passages.empty? %>
+    <p class="text-sm text-secondary"><%= t("zakat.sources.empty") %></p>
+  <% else %>
+    <%= render DS::Alert.new(message: t("zakat.sources.retrieved_notice"), variant: :info) %>
+    <p class="text-xs text-secondary"><%= t("zakat.sources.result_count", count: passages.size) %></p>
+
+    <ol class="space-y-3">
+      <% passages.each do |passage| %>
+        <li class="rounded-lg border border-secondary p-3 space-y-2">
+          <div class="space-y-0.5">
+            <p class="text-sm font-medium text-primary">
+              <span lang="ar" dir="rtl"><%= passage.book_title_arabic.presence || passage.book_title %></span>
+              <% if passage.book_title.present? && passage.book_title != passage.book_title_arabic %>
+                <span class="text-secondary">&middot; <%= passage.book_title %></span>
+              <% end %>
+            </p>
+            <p class="text-xs text-secondary">
+              <span lang="ar" dir="rtl"><%= passage.author_name_arabic.presence || passage.author_name %></span>
+              <% if passage.author_name.present? && passage.author_name != passage.author_name_arabic %>
+                &middot; <%= passage.author_name %>
+              <% end %>
+              <% if (pages = zakat_source_pages(passage)) %>
+                &middot; <%= pages %>
+              <% end %>
+            </p>
+          </div>
+
+          <blockquote lang="ar" dir="rtl" class="whitespace-pre-line text-sm leading-7 text-primary border-r-2 border-secondary pr-3"><%= passage.text %></blockquote>
+
+          <div class="flex flex-wrap gap-3 text-xs">
+            <% if passage.url %>
+              <%= link_to t("zakat.sources.open_qaf"), passage.url, class: "text-link underline", target: "_blank", rel: "noopener noreferrer" %>
+            <% end %>
+            <% if passage.turath_url %>
+              <%= link_to t("zakat.sources.open_turath"), passage.turath_url, class: "text-link underline", target: "_blank", rel: "noopener noreferrer" %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</div>

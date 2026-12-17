@@ -1,0 +1,26 @@
+<div class="space-y-4 pb-6 lg:pb-12">
+  <header>
+    <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+  </header>
+
+  <%= render DS::Card.new(class: "gap-3") do %>
+    <% if @assessments.empty? %>
+      <p class="text-sm text-secondary"><%= t(".empty") %></p>
+    <% else %>
+      <ul class="divide-y divide-subdued">
+        <% @assessments.each do |assessment| %>
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div class="space-y-1">
+              <p class="text-sm font-medium text-primary"><%= l(assessment.assessed_on, format: :long) %></p>
+              <p class="text-xs text-secondary"><%= t(".policy", name: zakat_policy_label(assessment.policy_id), version: assessment.policy_version) %></p>
+            </div>
+            <div class="flex items-center gap-3">
+              <%= render DS::Pill.new(label: t("zakat.completeness.#{assessment.completeness}"), tone: :gray) %>
+              <%= render DS::Link.new(text: t(".view"), variant: "outline", href: zakat_assessment_path(assessment)) %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+</div>

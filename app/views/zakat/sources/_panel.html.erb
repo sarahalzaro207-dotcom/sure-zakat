@@ -1,0 +1,40 @@
+<%# Retrieved references from Qaf. Separate from the assessment above: it
+    neither reads nor changes the user's assets or the calculation. %>
+<%= render DS::Disclosure.new(title: t("zakat.sources.title"), align: :left, variant: :card, id: "zakat-sources") do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-sm font-medium text-primary">
+        <%= icon "library" %>
+        <span><%= t("zakat.sources.title") %></span>
+      </div>
+      <span class="text-xs text-secondary"><%= t("zakat.sources.provider") %></span>
+    </div>
+  <% end %>
+
+  <div class="space-y-4">
+    <p class="text-sm text-secondary"><%= t("zakat.sources.intro") %></p>
+
+    <% if Provider::Qaf.configured? %>
+      <%= styled_form_with url: zakat_sources_path, method: :post, class: "space-y-3",
+                           data: { turbo_frame: "zakat_sources_results" } do |f| %>
+        <%= f.text_area :qaf_query, rows: 2, maxlength: Provider::Qaf::MAX_QUERY_LENGTH, required: true, dir: "auto",
+                        label: t("zakat.sources.query_label"), placeholder: t("zakat.sources.query_placeholder") %>
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="min-w-0 flex-1">
+            <%= f.select :genre,
+                         Zakat::SourcesController::GENRE_CHOICES.keys.map { |key| [ t("zakat.sources.genres.#{key}"), key ] },
+                         { selected: Zakat::SourcesController::DEFAULT_GENRE, label: t("zakat.sources.genre_label") } %>
+          </div>
+          <%= render DS::Button.new(text: t("zakat.sources.search"), type: "submit", icon: "search",
+                                    data: { turbo_submits_with: t("zakat.sources.searching") }) %>
+        </div>
+      <% end %>
+
+      <%= turbo_frame_tag "zakat_sources_results", class: "group block", aria: { live: "polite" } do %>
+        <p class="text-xs text-subdued"><%= t("zakat.sources.language_note") %></p>
+      <% end %>
+    <% else %>
+      <%= render DS::Alert.new(message: t("zakat.sources.errors.not_configured"), variant: :info) %>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,289 @@
+---
+en:
+  zakat:
+    asset_profiles:
+      edit:
+        acquisition_method_label: How was it acquired?
+        acquisition_methods:
+          bequest_accepted: Bequest I accepted
+          gift_accepted: Gift I accepted
+          inheritance: Inheritance
+          other: Other
+          purchase: Purchase
+        back: Back to Zakat
+        fineness_help: For silver, as a fraction, for example 0.925 for sterling.
+        fineness_label: Silver fineness
+        general_heading: About this asset
+        gross_weight_label: Gross weight
+        held_since_help: The date since which you have continuously held this item as described here. Leave blank if you do not know; it is never guessed.
+        held_since_label: Held continuously since
+        intro: Sure records a value for this account, but Zakat turns on facts Sure does not store. What you enter here is used only for your Zakat assessment and does not change the account.
+        karat_help: For gold, from 1 to 24.
+        karat_label: Gold karat
+        metal_form_label: Form
+        metal_forms:
+          bullion: Bullion or bars
+          coins: Coins
+          digital: Digital or tokenized gold
+          jewelry: Jewelry
+          other: Other physical form
+        metal_heading: Physical gold or silver
+        metal_intro: Fill this in only if this account holds physical gold or silver. The account balance is never used as a metal quantity.
+        metal_label: Metal
+        metals:
+          gold: Gold
+          silver: Silver
+        non_metal_weight_help: Stones or other non-metal parts. Required for jewelry; enter 0 if there are none.
+        non_metal_weight_label: Non-metal weight
+        not_set: Not set
+        ownership_percentage_help: Your actual share of this asset. Sure's account owner field does not establish beneficial ownership.
+        ownership_percentage_label: Your ownership share (%)
+        purpose_label: What is it held for?
+        purposes:
+          gratuitous_lending: Lent to others free of charge (jewelry)
+          operating: Used in my work or business
+          personal_use: Personal use
+          receivable: Money owed to me
+          rental: Held only for rent
+          savings: Savings or reserve
+          trade: Held for sale (trade)
+        save: Save details
+        subtitle: Zakat details for %{name}
+        title: Zakat details
+        trade_intention_label: Did you intend to trade it when you acquired it?
+        trade_intentions:
+          'false': 'No'
+          'true': 'Yes'
+          unknown: I don't know
+        weight_unit_label: Weight unit
+        weight_units:
+          classical: Mithqal (gold) or classical dirham (silver)
+          gram: Grams
+      update:
+        saved: Zakat details saved for %{name}.
+    assessments:
+      create:
+        saved: Assessment saved. It is visible only to you.
+      index:
+        empty: You have not saved any assessments yet.
+        policy: "%{name}, version %{version}"
+        title: Saved Zakat assessments
+        view: View
+      show:
+        title: Saved Zakat assessment
+    calendar_methods:
+      islamic-tabular-civil: tabular (arithmetic) Islamic
+      unknown: unrecorded
+    completeness:
+      BLOCKED_FOR_AFFECTED_GROUPS: Blocked for some groups
+      COMPLETE_FOR_SUPPORTED_SCOPE: Complete for supported assets
+      PARTIAL_WITH_DEFERRED_ITEMS: Partial, with deferred items
+    completeness_help:
+      BLOCKED_FOR_AFFECTED_GROUPS: Some assets that this release can assess are missing details or depend on a policy that has not been adopted, so their result is not shown.
+      COMPLETE_FOR_SUPPORTED_SCOPE: Every asset in this release's supported scope was assessed. This is still not a total of Zakat across all of your wealth.
+      PARTIAL_WITH_DEFERRED_ITEMS: Supported assets were assessed, but other assets are deferred or out of scope in this release.
+    groups:
+      G1: Gold and silver held as savings
+      G2: Trade assets
+      G3: Personal-use and operating assets
+      G4: Rental assets
+      G5: Personal-use jewelry
+      G6: Receivables
+      none: Not yet classified
+    hijri_date: "%{day} %{month} %{year} AH"
+    hijri_months:
+      m1: Muharram
+      m10: Shawwal
+      m11: Dhu al-Qadah
+      m12: Dhu al-Hijjah
+      m2: Safar
+      m3: Rabi al-Awwal
+      m4: Rabi al-Thani
+      m5: Jumada al-Ula
+      m6: Jumada al-Akhirah
+      m7: Rajab
+      m8: Shaban
+      m9: Ramadan
+    metal_summary:
+      eligible: Eligible pure metal
+      eligible_verified: Verified pure metal
+      fraction: "%{percentage}% of nisab"
+      fraction_verified: "%{percentage}% verified"
+      hawl_met: Hawl
+      hawl_start: Started %{date}
+      hawl_start_earliest: Earliest started %{date}
+      hawl_states:
+        met: Complete
+        not_applicable: Not applicable
+        not_met: Not yet
+        partial: Partially complete
+        unknown: Not determined
+      heading: Gold and silver
+      nisab: Nisab threshold
+      nisab_met: Nisab reached
+      nisab_silver: or %{silver} of silver
+      nisab_states:
+        met: Reached
+        not_met: Not reached
+        unknown: Not determined
+      not_determined: Not determined
+      pure_quantity: "%{quantity} pure"
+    policies:
+      hanbali-limited: Limited Hanbali policy
+      unknown: Unrecorded policy
+    reasons:
+      below_nisab: Your eligible gold and silver together are below nisab.
+      collected: Collected; Zakat for past periods is payable.
+      cryptocurrency: Cryptocurrency is outside this release's scope. This is not a ruling that it is exempt or prohibited.
+      debt_allocation_incomplete: Some recorded debt has not been allocated to an asset group, so the deduction cannot be completed and no result is shown.
+      debt_allocation_policy_missing: You have recorded debts in Sure. How debt is deducted from these assets has not been adopted as a policy yet, so no result is shown.
+      digital_gold: Digital or tokenized gold is outside this release's scope. This is not a ruling that it is exempt.
+      fiat_cash: Cash and bank balances are deferred in this release. They are not exempt and are not included in this calculation.
+      fiat_conversion_policy_missing: Values in different currencies cannot be combined until a conversion policy is adopted.
+      fiat_policy_missing: This is money owed to you in a currency. Currency amounts are deferred in this release.
+      hawl_complete: One Hijri year has passed since the hawl started.
+      hawl_history_missing: The date since which you have held this item is missing, so the hawl cannot be established.
+      hawl_incomplete: Nisab is met, but one Hijri year has not yet passed.
+      hawl_start_undetermined: Another gold or silver item that may be older is missing details, so when this item's hawl started cannot be determined yet. Add those details to see its result.
+      held_since_in_future: The held-since date is in the future.
+      historical_receivable_policy_missing: The policy for past-period receivables has not been adopted yet.
+      jewelry_trade_transition_unresolved: Jewelry later designated for trade has its own rule, which this release does not apply yet.
+      metal_details_incomplete: Some metal details are missing (weight, purity, form, purpose or non-metal weight).
+      metal_details_missing: This gold account needs its metal details (physical or digital, weight and purity) before it can be assessed.
+      metal_trade_valuation_policy_missing: Gold or silver held for trade needs a valuation policy that has not been adopted yet.
+      multiple_hawls_elapsed: More than one Hijri year has passed since the hawl started. Each year needs its own balance and any payments you made, which Sure does not record, so no amount is calculated.
+      modern_deposit_product: Certificates of deposit and money-market products are deferred in this release.
+      modern_security: Shares, funds and other modern securities are deferred in this release. They are not exempt.
+      nisab_set_incomplete: Other gold or silver items are missing details and could change whether nisab is reached, so this is not a finding that you are below nisab. Only the verified metal is counted so far.
+      ownership_share_missing: Your ownership share is missing.
+      payable_on_collection: Zakat for past periods accrues and is paid when the debt is collected.
+      personal_or_operating_use: Assets you use personally or in your work carry no Zakat on their principal. Money from selling or using them is assessed separately.
+      personal_use_requires_jewelry: The personal-use exemption applies to jewelry. Please check the form or purpose.
+      purpose_missing: Tell us what this asset is held for so it can be classified.
+      purpose_not_applicable: The selected purpose does not fit this type of asset.
+      receivable_history_missing: Past balances of this receivable are not recorded, so earlier periods cannot be calculated.
+      rental_only_principal: Assets held only for rent carry no Zakat on their principal. Rent is assessed separately and is not calculated in this release.
+      restricted_medical_savings: Restricted medical savings accounts are deferred in this release.
+      retirement_product: Retirement and pension products are deferred in this release.
+      status_unresolved: This item could not be given a result, so it is shown as incomplete rather than left out.
+      trade_conditions_unknown: To count as trade, we need to know how it was acquired and whether you intended to trade it at that time.
+      trade_intention_not_at_acquisition: It was not acquired with the intention to trade, so deciding to sell it later does not make it trade inventory.
+      trade_not_acquired_by_own_action: It was not acquired by your own action (for example, it was inherited), so it is not treated as trade inventory.
+      trade_valuation_policy_missing: Trade assets need a valuation policy that has not been adopted yet, so no amount is calculated.
+      trade_value_or_share_missing: The trade value or your ownership share is missing.
+      unsupported_account_type: This account type is not supported yet.
+    result:
+      account_value: Recorded value
+      add_details: Add Zakat details
+      amount:
+        deferred: Not calculated
+        due: Not calculated
+        incomplete: Not calculated
+        no_zakat_due: None due
+      assessed_heading: Assessed assets
+      assessed_on: Assessed on %{date}
+      attention:
+        deferred:
+          help: This release intentionally postpones these. They are not exempt.
+          title: Deferred
+        missing:
+          help: Add or correct the details so these can be assessed.
+          title: Missing information
+        unsupported:
+          help: These types are outside this release's scope. This is not a ruling.
+          title: Not supported yet
+      attention_heading: Needs attention
+      debts_heading: Recorded debts
+      debts_none: No debts recorded in Sure.
+      debts_note: Debts are not deducted in this release, because no debt allocation policy has been adopted. If they could affect an assessed group, that group is shown as blocked instead.
+      details_toggle: View calculation details
+      disclaimer: This is an estimate under the named Hanbali implementation policy, based only on what is recorded in Sure. It is not a personal fatwa or a comprehensive religious certification. Please consult a qualified scholar for unresolved or personal cases.
+      disclaimer_short: An estimate under a limited Hanbali policy, not a fatwa. See Policy and sources.
+      edit_details: Edit Zakat details
+      hawl_due: Hawl completes on %{date} (%{hijri})
+      hawl_method: Calculated with the %{method} calendar.
+      metal_settlement_note: Amounts are shown in metal weight. Paying in cash needs a settlement policy that has not been adopted, so no cash amount is shown.
+      owner: Assessed for %{name}
+      policy_heading: Policy and sources
+      policy_name: "%{name}, version %{version}"
+      rate_note: Zakat is %{rate}% of the pure metal for each item whose hawl is complete.
+      share: Your share %{percentage}%
+      summary_heading: Zakat summary
+      zakat_amount: Zakat
+    show:
+      add_asset: Add an asset
+      assessed_on: Assessed on %{date}
+      empty: You have no accounts to assess yet.
+      save: Save this assessment
+      saved_assessments: Saved assessments (%{count})
+      subtitle: Hanbali, limited scope
+      title: Zakat
+    sources:
+      empty: Qaf found no passages for this search. Try Arabic wording, fewer words, or another book genre.
+      errors:
+        blank_query: Enter a question or topic to search for.
+        forbidden: This Qaf account cannot use the API. Check the account in qaf.ai Settings.
+        invalid_request: Qaf could not run this search. Try shorter or different wording.
+        local_rate_limited: Too many searches in the last minute. Wait a moment and try again.
+        not_configured: Searching Islamic references needs a Qaf API key. Set QAF_API_KEY on the server to turn it on.
+        rate_limited:
+          invalid_keys: Qaf paused requests from this server after invalid keys. Check QAF_API_KEY, then try again in %{seconds} seconds.
+          minute: Qaf's per-minute limit was reached. Try again in %{seconds} seconds.
+          week: This server's weekly Qaf search allowance is used up. Searching will work again when it resets.
+        unauthorized: Qaf did not accept the API key. Check QAF_API_KEY on the server.
+        unavailable: Qaf is unavailable or did not answer in time. Please try again shortly.
+      genre_label: Search in
+      genres:
+        all-books: All books in Qaf
+        all-fiqh: All fiqh books and fatwas
+        fatwas: Fatwa collections
+        general-fiqh: General and comparative fiqh
+        hanafi-fiqh: Hanafi fiqh books
+        hanbali-fiqh: Hanbali fiqh books
+        maliki-fiqh: Maliki fiqh books
+        shafii-fiqh: Shafi'i fiqh books
+      intro: Search classical Islamic books for passages on Zakat. Results are quoted exactly as Qaf returns them, with their book, author and page. Nothing is generated, summarised or rewritten, and nothing here changes your assessment.
+      language_note: You can ask in Arabic or English. Arabic wording also finds exact phrases; English is matched by meaning only. Passages are in Arabic and are not translated.
+      open_qaf: Read on Qaf
+      open_turath: Printed page (Turath)
+      pages: p. %{pages}
+      pages_with_volume: vol. %{volume}, p. %{pages}
+      provider: Powered by Qaf
+      query_label: Question or topic
+      query_placeholder: For example, نصاب الذهب or zakat on jewelry worn by women
+      request_id: 'Qaf request ID for support: %{id}'
+      result_count:
+        one: 1 passage retrieved
+        other: "%{count} passages retrieved"
+      retrieved_notice: These are passages retrieved from classical books, shown as published. They are references, not a generated answer and not a fatwa. Scholars may differ on these matters; consult a qualified scholar for your own situation.
+      search: Search references
+      searching: Searching Qaf…
+      title: Islamic references
+    statuses:
+      ACCRUED_PAYMENT_DEFERRED: Accrued, payable later
+      BELOW_NISAB: Below nisab
+      CALCULATED_DUE: Due
+      DEFERRED_HISTORICAL_CALCULATION: Deferred, history needed
+      DEFERRED_POLICY: Deferred, policy pending
+      EXEMPT_ASSET_PRINCIPAL: Exempt principal
+      INVALID_OR_INCOMPLETE_DATA: Details incomplete
+      NEEDS_CLASSIFICATION: Needs classification
+      NOT_DUE_YET: Not due yet
+      OUT_OF_SCOPE: Out of scope
+    units:
+      dirham: classical dirham
+      gram: g
+      mithqal: mithqal
+    verdicts:
+      deferred:
+        description: Some assets depend on a policy or history this release does not have yet, so no amount is calculated for them. This is not a finding that no Zakat is due.
+        label: Deferred
+      due:
+        description: Zakat is calculated as due for the assets shown below. Other assets may still be deferred or need details.
+        label: Zakat due
+      incomplete:
+        description: Some assets need details before they can be assessed, so no amount is calculated for them. This is not a finding that no Zakat is due.
+        label: Assessment incomplete
+      no_zakat_due:
+        description: Every supported asset was assessed and none met the requirements for Zakat.
+        label: No Zakat due
