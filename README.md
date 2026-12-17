@@ -1,52 +1,67 @@
-# Sure + Zakat (individual follow-up round)
+# Sure + Zakat: individual follow-up round
 
-This repository is my individual follow-up to the Foothill hackathon, where our team (with Marwa Manasra) placed second with a Zakat feature for [Sure](https://github.com/we-promise/sure), the open-source personal finance app.
+This is my individual follow-up to the Foothill hackathon, where our team of four placed second with a Zakat feature for [Sure](https://github.com/we-promise/sure), the open-source personal finance app.
 
-The first commit is the team's code exactly as we submitted it. Everything after it is my own work for this round. As the brief asked, I didn't add any new features. I focused on understanding the design and fixing the gaps that stopped the existing one from doing its job.
+The first commit is our team's code exactly as we submitted it. Everything after it is my work for this round. The brief said to improve what exists instead of adding features, so I added none. What follows covers the four things it asked for: architecture, gaps, product focus, and design over features.
 
-## How the Zakat feature fits into Sure
+## 1. Architecture: the system, and where Zakat fits
 
-Sure is a Rails monolith. A family owns accounts (cash, investments, property, vehicles, loans and so on), and each account has a balance history. Our feature is a read-only layer on top of those accounts. It never changes balances or transactions, and it only appears for users who turn on preview features.
+I started from the [GitDiagram of we-promise/sure](https://gitdiagram.com/we-promise/sure). It draws the repo as four layers (20 components, 26 connections):
+
+- **Client surfaces:** the browser UI, a Flutter mobile app and a Tauri desktop app.
+- **Rails application:** routes and controllers, identity and authorization, the Family tenant, the ledger (entries, balances, holdings), finance products like the balance sheet and income statement, a versioned JSON API, and the AI assistant.
+- **Ingestion and automation:** provider adapters, sync jobs, file import and rules.
+- **Data and operations:** PostgreSQL, Redis, Sidekiq workers and the Helm deployment.
+
+Then I checked that map against the code by following a request from `config/routes.rb` through the controller to `Current.user`, to `user.finance_accounts`, and down to each account's balance and holdings. Two things the diagram doesn't show shaped everything else:
+
+- Every query is scoped to the family and to what the user may see. Accounts can be shared, so being in a family doesn't mean seeing every account.
+- Amounts are never converted behind your back. Each one carries its own currency.
+
+**Where Zakat sits.** It's another read-only view over the ledger, in the same layer as the balance sheet and income statement. It reads accounts through the same access scope as the rest of the app and never writes to balances or transactions. Its only tables are the user's own answers about their assets and saved snapshots. It sits behind Sure's preview-features switch, and the one outside call, the Qaf book search, goes through the existing `Provider` base class.
 
 ```
 Zakat page ──► Zakat::Assessor
-                 ├─ LineBuilder   reads the user's own accounts and splits investment accounts into holdings + cash, so nothing is counted twice
-                 ├─ Classifier    decides what each asset is (savings gold, personal jewellery, a car for personal use, ...)
+                 ├─ LineBuilder   the user's own accounts; investment accounts are split into holdings + cash so nothing is counted twice
+                 ├─ Classifier    what is each asset (savings gold, personal jewellery, a car for personal use, ...)
                  ├─ Calculator    Hanbali rules: nisab, hawl in Hijri years, 2.5%
-                 └─ Policy        one versioned object holding every religious choice
-               ──► one snapshot ──► the page, or saved as an assessment that only its creator can see
+                 └─ Policy        one versioned object that holds every religious choice
+               ──► one snapshot ──► the page, or saved as an assessment only its creator can see
 ```
 
-The core idea is that the app never shows a silent zero. If it doesn't know something (a missing weight, an undecided policy), the item gets a clear status and a reason instead of a number. I kept that idea, because for Zakat a wrong "nothing is due" is worse than "we can't tell yet".
+The design choice I kept is that the app never shows a silent zero. When it doesn't know something (a missing weight, a rule nobody has decided), the item gets a status and a reason instead of a number. For Zakat, a wrong "nothing is due" is worse than "we can't tell yet".
 
-## What I changed and why
+## 2. Gaps I found and fixed
 
-### 1. Gold and silver entered in grams now give a result
+I found these by reading the code, running the app on the demo data, and running the tests.
 
-**Problem.** The details form lets you enter the weight of your gold in grams, which is how almost everyone knows it. But the policy never defined how many grams are in a mithqal or a dirham, so every gram entry ended up as "deferred: gram conversion missing". In practice, the feature could almost never show a Zakat amount, so the main thing it promises didn't work for a normal user.
+**Gold and silver entered in grams gave no result.** The details form asks for weight in grams, which is how most people know their gold. But the policy never defined how many grams make a mithqal or a dirham, so every gram entry came back as "deferred". The feature could almost never show an amount. I adopted the conversion most contemporary fatwas use: 20 mithqal = 85 g of gold and 200 dirham = 595 g of silver ([IslamWeb fatwa 2055](https://www.islamweb.net/ar/fatwa/2055/)). That is 4.25 g per mithqal and 2.975 g per dirham. Scholars differ slightly on the exact weight of a mithqal, but the value lives in one place (`app/models/zakat/policy.rb`), so it's a one-line change. I bumped the policy version to `2026.12-v2`, so each saved assessment records which rules it ran under. The tests check the exact boundary for both metals: 85 g of gold is exactly nisab, 84.99 g is below it.
 
-**Change.** I adopted the conversion most contemporary fatwas use: 20 mithqal = 85 g of gold and 200 dirham = 595 g of silver ([IslamWeb fatwa 2055](https://www.islamweb.net/ar/fatwa/2055/)), so 4.25 g per mithqal and 2.975 g per dirham. Results are still shown in mithqal and dirham, as before. I bumped the policy version to `2026.12-v2`, so each saved assessment records which rule it used.
+**The app container couldn't start.** The upload had dropped the executable permission on all 17 scripts in `bin/`, including `bin/docker-entrypoint`, which the Dockerfile uses to start the app. I restored it.
 
-**Trade-off.** Scholars differ slightly on the exact weight of the mithqal. I chose the most widely used value rather than leaving the feature unusable, and it lives in one place (`Zakat::Policy`), so changing it later is a one-line change.
+**The README was a binary file.** It ended with a line saved in a different text encoding, so GitHub refused to show it as text. I rebuilt it from Sure's original.
 
-Files: `app/models/zakat/policy.rb`, plus tests in `test/models/zakat/calculator_test.rb` and `test/models/zakat/assessor_test.rb`. The tests check the exact nisab boundary in grams for both metals: 85 g of gold is exactly nisab and 84.99 g is below it.
+I ran the Zakat tests (models, controllers, helper and the Qaf client) and they pass. I did not run the rest of Sure's test suite.
 
-### 2. The app container can start again
+## 3. Product focus
 
-**Problem.** When the hackathon code was uploaded, all 17 scripts in `bin/` lost their executable permission. One of them is `bin/docker-entrypoint`, which the Dockerfile uses to start the app, so a fresh clone couldn't run in Docker.
+The people this is for use Sure to keep track of their money and want to know their Zakat without a spreadsheet and without guessing. The value is an answer they can trust, with the reasoning visible, and that's why the "never a false zero" rule matters most.
 
-**Change.** I restored the permission (mode `100755`, as in upstream Sure). The file contents are unchanged.
+The one change a user would notice: someone who knows their gold in grams now gets an answer instead of "can't tell". I didn't redesign any screen in this round.
 
-### 3. A clean README
+The biggest weakness for users is still cash and bank balances. For many people that's most of what they own, and the page gives them no number for it. It does say so plainly ("not exempt, just not calculated yet"). I think that's the most important thing to fix next, and I left it open on purpose. See below.
 
-The README from the hackathon upload ended with a stray line saved in a different text encoding, which made GitHub treat the file as binary. I rebuilt it from Sure's original README and added this section.
+## 4. Design over features
 
-## What I looked at and decided not to change (yet)
+Three things I chose not to build:
 
-- **Cash and bank balances are still "deferred".** Under the Hanbali view, paper money needs a valuation policy (gold or silver nisab), and that's a religious decision more than a technical one. I'd rather leave it clearly marked than pick a rule on my own. It's the next thing I'd settle with a scholar, because it affects most users.
-- **Any recorded debt blocks the gold calculation.** Debt is in money while gold is measured by weight, so deducting one from the other needs a debt-allocation rule. Right now the page says so explicitly instead of guessing. Most users have some debt, so this is the second policy I'd settle next.
+- **Cash and bank balances.** Cash is measured against the gold or silver nisab, so the app needs to know which metal to use. The two thresholds are very different in money terms, and scholars differ on the choice ([IslamWeb has a fatwa on exactly this](https://www.islamweb.net/ar/fatwa/333592/)). That's a religious decision, and I didn't want to make it silently. It stays marked as deferred until a scholar picks the default.
+- **A gold and silver price feed.** Cash needs one too, and the choice of source is also a decision. Better to settle it first.
+- **Debts.** Any recorded debt currently stops the gold calculation. Debt is in money and gold is in weight, so deducting one from the other needs a rule on how to allocate it.
 
-Both are design decisions about the policy, not missing code. That's why I didn't treat them as quick fixes in this round.
+All three are policy decisions, not missing code, and building screens over a decision nobody has made would be feature work on weak ground. So I changed the one value that was blocking people and left the rest clearly marked.
+
+**What I'd do next:** agree the cash yardstick (gold or silver) with a scholar and store it as a policy value; let the user enter the metal price with its date instead of adding a price feed; then settle the debt rule; then watch real users go through the page and fix the wording where they get stuck.
 
 ## Running it
 
@@ -55,9 +70,9 @@ cp compose.example.yml compose.yml   # change `image:` to `build: .` for web and
 docker compose up -d --build
 ```
 
-Then open http://localhost:3000, turn on preview features in Settings → Preferences, and open **Zakat** in the sidebar.
+Open http://localhost:3000, turn on preview features in Settings → Preferences, and open **Zakat** in the sidebar.
 
-Tests for the feature:
+Zakat tests:
 
 ```bash
 bin/rails test test/models/zakat test/controllers/zakat test/controllers/zakat_controller_test.rb test/helpers/zakat_helper_test.rb test/models/provider/qaf_test.rb
