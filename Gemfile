@@ -37,7 +37,7 @@ gem "hotwire_combobox"
 gem "web-push", "~> 3.1", require: "web_push"
 
 # Background Jobs
-gem "connection_pool", "~> 2.5" # pin to 2.x; 3.0 breaks sidekiq 8.x
+gem "connection_pool", "~> 3.0" # pin to 2.x; 3.0 breaks sidekiq 8.x
 gem "sidekiq"
 gem "sidekiq-cron"
 gem "sidekiq-unique-jobs"
