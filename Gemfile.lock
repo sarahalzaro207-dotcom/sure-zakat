@@ -448,7 +448,8 @@ GEM
       bigdecimal (>= 3.1, < 5)
     multipart-post (2.4.1)
     mutex_m (0.3.0)
-    net-http (0.9.1)
+    net-http (0.11.1)
+      net-protocol (>= 0.3.0)
       uri (>= 0.11.1)
     net-http2 (0.19.0)
       http-2 (>= 1.0)
@@ -772,13 +773,14 @@ GEM
       ffi (~> 1.12)
       logger
     ruby2_keywords (0.0.5)
-    ruby_llm (2.1.1)
+    ruby_llm (2.2.3)
       base64
       faraday (>= 1.10.0, != 2.0.0)
       faraday-multipart (>= 1)
       faraday-net_http (>= 1)
       faraday-retry (>= 1)
       json (< 4)
+      logger
       marcel (>= 1.0, < 3)
       schematist (~> 1.1)
       zeitwerk (~> 2)
@@ -882,7 +884,7 @@ GEM
     unicode-display_width (3.1.4)
       unicode-emoji (~> 4.0, >= 4.0.4)
     unicode-emoji (4.0.4)
-    uri (1.1.2)
+    uri (1.1.4)
     useragent (0.16.11)
     validate_url (1.0.15)
       activemodel (>= 3.0.0)
@@ -1021,7 +1023,7 @@ DEPENDENCIES
   ruby-lsp-rails
   ruby-openai
   ruby-vips (~> 2.2)
-  ruby_llm (~> 2.1)
+  ruby_llm (~> 2.2)
   rubyzip (~> 3.4)
   selenium-webdriver
   sentry-rails
