@@ -168,9 +168,22 @@ module Zakat
           return
         end
 
-        cash_lines = pending.map { |l| Calculator::CashLine.new(key: l["key"], value: l["recorded_value"] && BigDecimal(l["recorded_value"]), currency: l["currency"]) }
+        # Balances in another currency are converted at today's rate. A rate
+        # that cannot be had leaves the line in its own currency, which the
+        # calculator defers rather than guessing.
+        rates = Hash.new { |hash, from| hash[from] = rate_to(currency, from) }
+        cash_lines = pending.map do |l|
+          rate = rates[l["currency"]]
+          value = l["recorded_value"] && BigDecimal(l["recorded_value"])
+          if rate && value
+            Calculator::CashLine.new(key: l["key"], value: value * rate, currency: currency)
+          else
+            Calculator::CashLine.new(key: l["key"], value: value, currency: l["currency"])
+          end
+        end
+        today_total = cash_lines.sum(BigDecimal("0")) { |l| l.value || 0 }
         outcome = @calculator.cash_set(lines: cash_lines, nisab: nisab, currency: currency, as_of: as_of,
-                                       points: cash_points(pending.map { |l| l["account_id"] }.uniq, nisab, cash_lines.sum(BigDecimal("0")) { |l| l.value || 0 }),
+                                       points: cash_points(pending.map { |l| l["account_id"] }.uniq, nisab, today_total, rates),
                                        debt_recorded: debt_recorded?(debt_accounts, since: nil))
         snapshot = outcome.to_snapshot.merge("nisab" => nisab.to_s("F"), "nisab_currency" => currency)
         pending.each do |line|
@@ -201,15 +214,27 @@ module Zakat
           policy.nisab_for(metal) * grams * per_gram.fetch(metal)
         end.min
 
-        rate = currency == "USD" ? BigDecimal("1") : ExchangeRate.find_or_fetch_rate(from: "USD", to: currency, date: as_of)&.rate
-        rate && usd * rate.to_d
+        rate = rate_to(currency, "USD")
+        rate && usd * rate
       end
 
       # Total cash over nisab, day by day, from the recorded balances. Today's
       # nisab is used for the whole history because past prices are not kept.
-      def cash_points(account_ids, nisab, today_total)
-        daily = Balance.where(account_id: account_ids, date: (as_of - CASH_HISTORY_DAYS)..(as_of - 1)).group(:date).sum(:balance)
+      def cash_points(account_ids, nisab, today_total, rates)
+        rows = Balance.where(account_id: account_ids, date: (as_of - CASH_HISTORY_DAYS)..(as_of - 1)).pluck(:date, :balance, :currency)
+        daily = Hash.new(BigDecimal("0"))
+        rows.each do |date, balance, from|
+          rate = rates[from]
+          daily[date] += balance * rate if rate
+        end
         daily.map { |date, total| [ date, total / nisab ] } + [ [ as_of, today_total / nisab ] ]
+      end
+
+      # How many units of `to` one unit of `from` is worth today; nil when no rate is known.
+      def rate_to(to, from)
+        return BigDecimal("1") if from == to
+
+        ExchangeRate.find_or_fetch_rate(from: from, to: to, date: as_of)&.rate&.to_d
       end
 
       # Receivables recorded as other assets: classified, never valued here. A

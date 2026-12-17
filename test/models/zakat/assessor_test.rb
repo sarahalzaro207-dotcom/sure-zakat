@@ -304,6 +304,27 @@ class Zakat::AssessorTest < ActiveSupport::TestCase
     assert_equal "NOT_DUE_YET", line["status"]
   end
 
+  test "a balance in another currency is converted at today's rate instead of blocking the other cash" do
+    bank = account(Depository.new(subtype: "checking"), name: "Checking", balance: 100, currency: @family.currency)
+    euro = account(Depository.new(subtype: "savings"), name: "Euro savings", balance: 1_000, currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).with(from: "EUR", to: @family.currency, date: Date.current).returns(stub(rate: BigDecimal("2")))
+
+    snapshot = assess_cash_today
+
+    assert_equal "NOT_DUE_YET", line_for(snapshot, bank)["status"]
+    assert_equal "NOT_DUE_YET", line_for(snapshot, euro)["status"]
+  end
+
+  test "a balance whose exchange rate is unknown defers the cash instead of dropping it" do
+    account(Depository.new(subtype: "checking"), name: "Checking", balance: 5_000, currency: @family.currency)
+    account(Depository.new(subtype: "savings"), name: "Euro savings", balance: 1_000, currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+
+    reasons = assess_cash_today["lines"].select { |l| l["group"] == "G7" }.map { |l| l["reason"] }.uniq
+
+    assert_equal [ "fiat_conversion_policy_missing" ], reasons
+  end
+
   test "recorded debt blocks the cash result until a debt policy exists" do
     account(Depository.new(subtype: "checking"), name: "Checking", balance: 5_000, currency: @family.currency)
     account(CreditCard.new, name: "Card", balance: 300, currency: @family.currency)
