@@ -118,7 +118,7 @@ gem "anthropic", "~> 1.0"
 # Gemfile.lock holds the version the AI tests run against; a contract test checks the API Sure uses.
 gem "ruby_llm", "~> 2.1"
 gem "opentelemetry-sdk", "~> 1.13"
-gem "opentelemetry-exporter-otlp", "~> 0.36"
+gem "opentelemetry-exporter-otlp", "~> 0.37"
 
 group :development, :test do
   gem "debug", platforms: %i[mri mswin mswin64 mingw x64_mingw]
