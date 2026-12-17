@@ -123,15 +123,14 @@ class Zakat::AssessorTest < ActiveSupport::TestCase
     assert_equal "0.5", line_for(assess, coins)["zakat_amount"]
   end
 
-  test "gram weights are blocked until a conversion is adopted" do
-    coins = gold_savings(grams_or_mithqal: "100", weight_unit: "gram")
-    snapshot = assess
+  test "gram weights convert to mithqal at the policy coefficient" do
+    coins = gold_savings(grams_or_mithqal: "85", weight_unit: "gram")
 
-    line = line_for(snapshot, coins)
-    assert_equal "DEFERRED_POLICY", line["status"]
-    assert_equal "gram_conversion_missing", line["reason"]
-    assert_nil line["zakat_amount"]
-    assert_equal "BLOCKED_FOR_AFFECTED_GROUPS", snapshot["completeness"]
+    line = line_for(assess, coins)
+    assert_equal "CALCULATED_DUE", line["status"]
+    assert_equal "20", BigDecimal(line["calculation"]["classical_quantity"]).to_s("F").sub(/\.0\z/, "")
+    assert_equal "0.5", line["zakat_amount"]
+    assert_equal "mithqal", line["zakat_unit"]
   end
 
   test "missing purity, share or held-since date give explicit states" do
