@@ -1,6 +1,6 @@
 # Sure + Zakat: individual follow-up round
 
-This is my individual follow-up to the Foothill hackathon, where our team placed second with a Zakat feature for [Sure](https://github.com/we-promise/sure), the open-source personal finance app.
+This is my individual follow-up to the Foothill hackathon, where our team of four placed second with a Zakat feature for [Sure](https://github.com/we-promise/sure), the open-source personal finance app.
 
 The first commit is our team's code exactly as we submitted it. Everything after it is my work for this round. The brief said to improve what exists instead of adding features, so I added none. What follows covers the four things it asked for: architecture, gaps, product focus, and design over features.
 
@@ -13,12 +13,79 @@ I started from the [GitDiagram of we-promise/sure](https://gitdiagram.com/we-pro
 - **Ingestion and automation:** provider adapters, sync jobs, file import and rules.
 - **Data and operations:** PostgreSQL, Redis, Sidekiq workers and the Helm deployment.
 
+Here is that diagram redrawn with our feature added (it only reads from the ledger; the two external calls are the Qaf book search and today's metal prices):
+
+```mermaid
+flowchart TB
+  subgraph Clients["Client surfaces"]
+    Web["Browser UI<br/>Hotwire, Turbo, Stimulus"]
+    Mobile["Flutter mobile"]
+    Desktop["Tauri desktop"]
+  end
+
+  subgraph Rails["Rails application"]
+    Routes["Routes & controllers"]
+    Auth["Identity & authorization"]
+    API["Versioned JSON API"]
+    Family["Family tenant"]
+    Ledger["Ledger & portfolio<br/>accounts, entries, holdings"]
+    Balances["Balance & holding derivation"]
+    Products["Finance products<br/>balance sheet, income statement"]
+    Assistant["Assistant & vector tools"]
+    Zakat["Zakat assessment<br/>(our feature, read-only)"]
+  end
+
+  subgraph Ingest["Ingestion & automation"]
+    Providers["Provider adapters"]
+    Normalize["Provider normalization"]
+    Sync["Sync orchestration"]
+    Import["File import pipeline"]
+    Rules["Normalization & rules"]
+  end
+
+  subgraph Ops["Data & operations"]
+    PG[("PostgreSQL")]
+    Sidekiq["Sidekiq workers"]
+    Redis[("Redis")]
+    Helm["Helm deployment"]
+  end
+
+  Qaf["Qaf book search<br/>(external)"]
+  Prices["gold-api.com<br/>metal prices (external)"]
+
+  Web -->|HTML requests| Routes
+  Mobile -->|JSON API| API
+  Desktop -->|HTML requests| Routes
+  Routes --> Auth
+  API --> Auth
+  Auth -->|scope tenant| Family
+  Family -->|owns financial records| Ledger
+  Ledger --> Balances
+  Balances -->|portfolio state| Products
+  Products -->|exposes projections| API
+  Assistant --> Products
+  Zakat -->|reads, never writes| Ledger
+  Routes --> Zakat
+  Zakat -->|search only| Qaf
+  Zakat -->|today's price| Prices
+
+  Providers -->|remote payloads| Normalize
+  Normalize -->|imported transactions| Ledger
+  Import --> Rules
+  Rules -->|enriched records| Ledger
+  Sync -->|fetch provider data| Providers
+  Sync -->|enqueue work| Sidekiq
+  Sidekiq --> Redis
+  Ledger -->|persist| PG
+  Helm -->|web and worker workload| Rails
+```
+
 Then I checked that map against the code by following a request from `config/routes.rb` through the controller to `Current.user`, to `user.finance_accounts`, and down to each account's balance and holdings. Two things the diagram doesn't show shaped everything else:
 
 - Every query is scoped to the family and to what the user may see. Accounts can be shared, so being in a family doesn't mean seeing every account.
 - Amounts are never converted behind your back. Each one carries its own currency.
 
-**Where Zakat sits.** It's another read-only view over the ledger, in the same layer as the balance sheet and income statement. It reads accounts through the same access scope as the rest of the app and never writes to balances or transactions. Its only tables are the user's own answers about their assets and saved snapshots. It sits behind Sure's preview-features switch, and the one outside call, the Qaf book search, goes through the existing `Provider` base class.
+**Where Zakat sits.** It's another read-only view over the ledger, in the same layer as the balance sheet and income statement. It reads accounts through the same access scope as the rest of the app and never writes to balances or transactions. Its only tables are the user's own answers about their assets and saved snapshots. It sits behind Sure's preview-features switch, and its outside calls are the Qaf book search and, for cash, today's gold and silver prices.
 
 ```
 Zakat page ──► Zakat::Assessor
@@ -37,6 +104,10 @@ I found these by reading the code, running the app on the demo data, and running
 
 **Gold and silver entered in grams gave no result.** The details form asks for weight in grams, which is how most people know their gold. But the policy never defined how many grams make a mithqal or a dirham, so every gram entry came back as "deferred". The feature could almost never show an amount. I adopted the conversion most contemporary fatwas use: 20 mithqal = 85 g of gold and 200 dirham = 595 g of silver ([IslamWeb fatwa 2055](https://www.islamweb.net/ar/fatwa/2055/)). That is 4.25 g per mithqal and 2.975 g per dirham. Scholars differ slightly on the exact weight of a mithqal, but the value lives in one place (`app/models/zakat/policy.rb`), so it's a one-line change. I bumped the policy version to `2026.12-v2`, so each saved assessment records which rules it ran under. The tests check the exact boundary for both metals: 85 g of gold is exactly nisab, 84.99 g is below it.
 
+**Cash and bank balances were never calculated.** The page said "deferred" for every checking and savings account, which for most users is most of what they own. I adopted one rule: cash is measured against the **lower of the gold nisab and the silver nisab, priced on the day of the assessment**, which is the position that favours the recipients (the policy already cites that source as S7). The app gets today's gold and silver prices from the free gold-api.com endpoint, works out both nisabs in the family's currency, and takes the smaller one. Today that is the silver nisab, 595 g. The hawl is read from the balances Sure already records: it starts the last time total cash reached the nisab and restarts after any drop below it. If the whole year isn't covered by recorded balances, or more than one year has passed, the result is deferred, not guessed. Zakat is 2.5% of the cash balance.
+
+What this does *not* do, on purpose: it only prices *today*, because the price source keeps no history, so a past assessment date is deferred and the history is measured against today's nisab; checking and savings accounts only (cash inside an investment account, CDs and money-market accounts are still deferred); and any recorded debt still blocks the result, because deducting a debt needs its own rule. If the price service is down, cash says so instead of showing a number.
+
 **The app container couldn't start.** The upload had dropped the executable permission on all 17 scripts in `bin/`, including `bin/docker-entrypoint`, which the Dockerfile uses to start the app. I restored it.
 
 **The README was a binary file.** It ended with a line saved in a different text encoding, so GitHub refused to show it as text. I rebuilt it from Sure's original.
@@ -47,21 +118,19 @@ I ran the Zakat tests (models, controllers, helper and the Qaf client) and they 
 
 The people this is for use Sure to keep track of their money and want to know their Zakat without a spreadsheet and without guessing. The value is an answer they can trust, with the reasoning visible, and that's why the "never a false zero" rule matters most.
 
-The one change a user would notice: someone who knows their gold in grams now gets an answer instead of "can't tell". I didn't redesign any screen in this round.
-
-The biggest weakness for users is still cash and bank balances. For many people that's most of what they own, and the page gives them no number for it. It does say so plainly ("not exempt, just not calculated yet"). I think that's the most important thing to fix next, and I left it open on purpose. See below.
+Two changes a user would notice: someone who knows their gold in grams now gets an answer instead of "can't tell", and someone whose wealth is mostly in the bank now gets one too. Together they cover most of what people actually own. The summary at the top of the page shows the cash amount next to any gold and silver in weight, and each line explains why it is due, not due yet, or deferred. I didn't redesign any screen in this round.
 
 ## 4. Design over features
 
+I know cash is the closest thing here to a new feature. I counted it as a gap fix because the feature promises to tell you your Zakat, and without cash it couldn't for most people. I built it on the structures that were already there (the policy object, the hawl dates, the debt gate, the status and reason system) and added no new screens.
+
 Three things I chose not to build:
 
-- **Cash and bank balances.** Cash is measured against the gold or silver nisab, so the app needs to know which metal to use. The two thresholds are very different in money terms, and scholars differ on the choice ([IslamWeb has a fatwa on exactly this](https://www.islamweb.net/ar/fatwa/333592/)). That's a religious decision, and I didn't want to make it silently. It stays marked as deferred until a scholar picks the default.
-- **A gold and silver price feed.** Cash needs one too, and the choice of source is also a decision. Better to settle it first.
-- **Debts.** Any recorded debt currently stops the gold calculation. Debt is in money and gold is in weight, so deducting one from the other needs a rule on how to allocate it.
+- **Debts.** Any recorded debt still stops the cash and gold results. Debt is in money and gold is in weight, so deducting one from the other needs a rule on how to allocate it. I'd rather show "blocked, and here is why" than guess.
+- **A price history.** The price source only knows today. Keeping our own daily price table would let past assessment dates work, but that is more to build and maintain, and it wasn't needed for the main case.
+- **Investments, CDs, money-market accounts and trade goods.** Each needs its own valuation rule.
 
-All three are policy decisions, not missing code, and building screens over a decision nobody has made would be feature work on weak ground. So I changed the one value that was blocking people and left the rest clearly marked.
-
-**What I'd do next:** agree the cash yardstick (gold or silver) with a scholar and store it as a policy value; let the user enter the metal price with its date instead of adding a price feed; then settle the debt rule; then watch real users go through the page and fix the wording where they get stuck.
+**What I'd do next:** settle the debt rule with a scholar; show the price and the nisab used on the page (today they are in the saved calculation, not on screen); then watch real users go through the page and fix the wording where they get stuck.
 
 ## Running it
 
