@@ -75,13 +75,28 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   end
 
   test "grams are blocked without an adopted coefficient; classical units still calculate" do
-    blocked = @calculator.metal_set(lines: [ gold("g", "100", unit: "gram") ], as_of: AS_OF)
+    calculator = Zakat::Calculator.new(policy: fixture_policy(grams_per_mithqal: nil))
+    blocked = calculator.metal_set(lines: [ gold("g", "100", unit: "gram") ], as_of: AS_OF)
     assert_equal "DEFERRED_POLICY", blocked.status
     assert_equal "gram_conversion_missing", blocked.reason
     assert_nil blocked.lines["g"].due_quantity
 
-    classical = @calculator.metal_set(lines: [ gold("g", "20") ], as_of: AS_OF)
+    classical = calculator.metal_set(lines: [ gold("g", "20") ], as_of: AS_OF)
     assert_equal "CALCULATED_DUE", classical.status
+  end
+
+  test "the shipped policy reads 85 g of gold and 595 g of silver as exactly one nisab" do
+    gold_at_nisab = @calculator.metal_set(lines: [ gold("g", "85", unit: "gram") ], as_of: AS_OF)
+    assert_equal BigDecimal("20"), gold_at_nisab.lines["g"].classical_quantity
+    assert_equal "CALCULATED_DUE", gold_at_nisab.status
+    assert_equal BigDecimal("0.5"), gold_at_nisab.due_by_metal["gold"]
+
+    silver_at_nisab = @calculator.metal_set(lines: [ silver("s", "595", unit: "gram") ], as_of: AS_OF)
+    assert_equal BigDecimal("200"), silver_at_nisab.lines["s"].classical_quantity
+    assert_equal BigDecimal("5"), silver_at_nisab.due_by_metal["silver"]
+
+    just_below = @calculator.metal_set(lines: [ gold("g", "84.99", unit: "gram") ], as_of: AS_OF)
+    assert_equal "BELOW_NISAB", just_below.status
   end
 
   test "grams convert only through a documented coefficient" do
