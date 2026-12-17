@@ -1,6 +1,6 @@
 # Sure + Zakat: individual follow-up round
 
-This is my individual follow-up to the Foothill hackathon, where our team of four placed second with a Zakat feature for [Sure](https://github.com/we-promise/sure), the open-source personal finance app.
+This is my individual follow-up to the Foothill hackathon, where our team placed second with a Zakat feature for [Sure](https://github.com/we-promise/sure), the open-source personal finance app.
 
 The first commit is our team's code exactly as we submitted it. Everything after it is my work for this round. The brief said to improve what exists instead of adding features, so I added none. What follows covers the four things it asked for: architecture, gaps, product focus, and design over features.
 
