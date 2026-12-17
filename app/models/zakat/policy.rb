@@ -81,11 +81,13 @@ module Zakat
     # The policy this release ships. Rate and classical nisab are textual.
     # Gram coefficients follow the widely used metric nisab (S16): 85 g of
     # gold and 595 g of silver, so 4.25 g per mithqal and 2.975 g per dirham.
-    # Fiat valuation, trade valuation, debt allocation, historical
-    # receivables and fiat settlement of metal are still unresolved.
+    # Cash is measured against the lower of the gold and silver nisab, priced
+    # on the assessment day (S7: valuation favourable to the recipients).
+    # Trade valuation, debt allocation, historical receivables and fiat
+    # settlement of metal are still unresolved.
     HANBALI_V1 = new(
       id: "hanbali-limited",
-      version: "2026.12-v2",
+      version: "2026.12-v3",
       madhhab: "hanbali",
       rate: BigDecimal("0.025"),
       gold_nisab_mithqal: BigDecimal("20"),
@@ -94,7 +96,7 @@ module Zakat
       grams_per_dirham: BigDecimal("2.975"),
       gold_silver_fractional_aggregation: true,
       trade_valuation: nil,
-      fiat_policy: nil,
+      fiat_policy: "lowest_nisab",
       debt_allocation: nil,
       historical_receivables: nil,
       metal_settlement: nil,

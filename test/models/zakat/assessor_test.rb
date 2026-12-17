@@ -28,7 +28,20 @@ class Zakat::AssessorTest < ActiveSupport::TestCase
   end
 
   def assess
-    Zakat::Assessor.new(user: @user, as_of: AS_OF).call.to_snapshot
+    Zakat::Assessor.new(user: @user, as_of: AS_OF, prices: NO_PRICES).call.to_snapshot
+  end
+
+  # Gold 100 USD/g makes the gold nisab 8,500; silver 1 USD/g makes the silver
+  # nisab 595, which is the lower one and so the cash nisab.
+  PRICES = Struct.new(:usd_per_gram).new({ "gold" => BigDecimal("100"), "silver" => BigDecimal("1") })
+  NO_PRICES = Struct.new(:usd_per_gram).new(nil)
+
+  def assess_cash_today(**options)
+    Zakat::Assessor.new(user: @user, as_of: Date.current, prices: PRICES, **options).call.to_snapshot
+  end
+
+  def bank_balance_on(bank, date, amount)
+    Balance.create!(account: bank, date: date, balance: amount, currency: bank.currency)
   end
 
   def line_for(snapshot, account)
@@ -229,16 +242,76 @@ class Zakat::AssessorTest < ActiveSupport::TestCase
     assert_nil line["zakat_amount"]
   end
 
-  test "bank cash is deferred, not exempt and not assessed at 2.5%" do
+  test "bank cash cannot be priced without today's metal prices, and is never read as zero" do
     bank = account(Depository.new(subtype: "checking"), name: "Checking", balance: 50_000)
 
-    snapshot = assess
-    line = line_for(snapshot, bank)
+    line = line_for(assess, bank)
+
+    assert_equal "G7", line["group"]
     assert_equal "DEFERRED_POLICY", line["status"]
-    assert_equal "fiat_cash", line["reason"]
+    assert_equal "metal_price_unavailable", line["reason"]
     assert_nil line["zakat_amount"]
-    assert_equal "PARTIAL_WITH_DEFERRED_ITEMS", snapshot["completeness"]
-    assert_not snapshot.dig("totals", "any_due")
+  end
+
+  test "cash is priced only for today: a past date has no metal price" do
+    account(Depository.new(subtype: "checking"), name: "Checking", balance: 50_000)
+
+    snapshot = Zakat::Assessor.new(user: @user, as_of: AS_OF, prices: PRICES).call.to_snapshot
+
+    assert_equal "metal_price_unavailable", snapshot["lines"].first["reason"]
+  end
+
+  test "the cash nisab is the lower of the gold and silver nisab at today's price" do
+    bank = account(Depository.new(subtype: "checking"), name: "Checking", balance: 500, currency: @family.currency)
+
+    line = line_for(assess_cash_today, bank)
+
+    assert_equal "BELOW_NISAB", line["status"]
+    assert_equal "595.0", line["calculation"]["nisab"]
+  end
+
+  test "cash above the nisab with less than a year of history is not due yet" do
+    bank = account(Depository.new(subtype: "checking"), name: "Checking", balance: 5_000, currency: @family.currency)
+
+    line = line_for(assess_cash_today, bank)
+
+    assert_equal "NOT_DUE_YET", line["status"]
+    assert_equal "hawl_incomplete", line["reason"]
+    assert_nil line["zakat_amount"]
+  end
+
+  test "cash held above the nisab for a full hawl owes 2.5%" do
+    bank = account(Depository.new(subtype: "checking"), name: "Checking", balance: 5_000, currency: @family.currency)
+    bank_balance_on(bank, Date.current - 400, 5_000)
+
+    snapshot = assess_cash_today
+    line = line_for(snapshot, bank)
+
+    assert_equal "CALCULATED_DUE", line["status"]
+    assert_equal "125.0", line["zakat_amount"]
+    assert_equal @family.currency, line["zakat_unit"]
+    assert_equal({ "amount" => "125.0", "currency" => @family.currency }, snapshot.dig("totals", "due_cash"))
+  end
+
+  test "a drop below the nisab restarts the cash hawl" do
+    bank = account(Depository.new(subtype: "checking"), name: "Checking", balance: 5_000, currency: @family.currency)
+    bank_balance_on(bank, Date.current - 400, 5_000)
+    bank_balance_on(bank, Date.current - 100, 100)
+    bank_balance_on(bank, Date.current - 90, 5_000)
+
+    line = line_for(assess_cash_today, bank)
+
+    assert_equal "NOT_DUE_YET", line["status"]
+  end
+
+  test "recorded debt blocks the cash result until a debt policy exists" do
+    account(Depository.new(subtype: "checking"), name: "Checking", balance: 5_000, currency: @family.currency)
+    account(CreditCard.new, name: "Card", balance: 300, currency: @family.currency)
+
+    line = assess_cash_today["lines"].find { |l| l["group"] == "G7" }
+
+    assert_equal "DEFERRED_POLICY", line["status"]
+    assert_equal "debt_allocation_policy_missing", line["reason"]
   end
 
   test "crypto and digital gold are out of scope, not zero-liability rulings" do
@@ -268,14 +341,14 @@ class Zakat::AssessorTest < ActiveSupport::TestCase
     assert_equal "metal_details_missing", line["reason"]
   end
 
-  test "a money-owed-to-me asset is a receivable whose fiat calculation is deferred" do
+  test "a money-owed-to-me asset is a receivable that still needs its period-by-period history" do
     owed = account(OtherAsset.new, name: "Rent owed by tenant", balance: 3_000)
     declare(owed, purpose: "receivable")
 
     line = line_for(assess, owed)
     assert_equal "G6", line["group"]
-    assert_equal "DEFERRED_POLICY", line["status"]
-    assert_equal "fiat_policy_missing", line["reason"]
+    assert_equal "DEFERRED_HISTORICAL_CALCULATION", line["status"]
+    assert_equal "receivable_history_missing", line["reason"]
   end
 
   test "a loan liability is listed as debt, never as a receivable" do

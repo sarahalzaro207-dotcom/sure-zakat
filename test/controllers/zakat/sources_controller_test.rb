@@ -20,6 +20,7 @@ class Zakat::SourcesControllerTest < ActionDispatch::IntegrationTest
   }.freeze
 
   setup do
+    Zakat::MetalPrices.any_instance.stubs(:usd_per_gram).returns(nil)
     sign_in @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
   end

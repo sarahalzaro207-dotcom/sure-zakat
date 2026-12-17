@@ -1,6 +1,7 @@
 <%# locals: (snapshot:, editable: false) %>
 <% sections = zakat_lines_by_section(snapshot) %>
 <% due_by_metal = snapshot.dig("totals", "due_by_metal") || {} %>
+<% due_cash = snapshot.dig("totals", "due_cash") %>
 <% policy = snapshot["policy"] || {} %>
 <% verdict = zakat_verdict(snapshot) %>
 <% metal_summary = zakat_metal_summary(snapshot) %>
@@ -15,8 +16,14 @@
                             icon: ZakatHelper::ZAKAT_VERDICT_ICONS.fetch(verdict), size: :md) %>
   </div>
 
-  <% if due_by_metal.any? %>
+  <% if due_by_metal.any? || due_cash %>
     <ul class="flex flex-wrap gap-x-8 gap-y-2">
+      <% if due_cash %>
+        <li>
+          <p class="text-4xl font-semibold text-primary"><%= zakat_money(due_cash["amount"], due_cash["currency"]) %></p>
+          <p class="text-sm text-secondary"><%= t("zakat.result.cash_label") %></p>
+        </li>
+      <% end %>
       <% due_by_metal.each do |metal, due| %>
         <li>
           <p class="text-4xl font-semibold text-primary"><%= zakat_quantity(due["quantity"], due["unit"]) %></p>

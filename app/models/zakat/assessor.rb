@@ -17,7 +17,11 @@ module Zakat
 
     attr_reader :user, :as_of, :policy
 
-    def initialize(user:, as_of: Date.current, policy: Policy.current)
+    # How far back cash history is read to find the start of the hawl.
+    CASH_HISTORY_DAYS = 800
+
+    def initialize(user:, as_of: Date.current, policy: Policy.current, prices: MetalPrices.new)
+      @prices = prices
       @user = user
       @as_of = as_of
       @policy = policy
@@ -39,6 +43,7 @@ module Zakat
 
       metal_outcome = apply_metal_set(lines, debt_accounts, profiles)
       apply_trade_set(lines, liabilities)
+      cash_outcome = apply_cash_set(lines, debt_accounts)
       apply_receivables(lines)
       mark_unresolved(lines)
 
@@ -50,7 +55,7 @@ module Zakat
         "lines" => lines.map { |line| line.except(:metal_line) },
         "debts" => liabilities.map { |account| debt_line(account) },
         "metal_set" => metal_outcome.to_snapshot,
-        "totals" => totals_for(lines, metal_outcome)
+        "totals" => totals_for(lines, metal_outcome, cash_outcome)
       })
     end
 
@@ -146,6 +151,67 @@ module Zakat
         end
       end
 
+      # Cash and bank balances, against the lower of the gold and silver nisab
+      # in money at today's price. The source keeps no price history, so only
+      # an assessment for today can be priced; any other date is deferred.
+      def apply_cash_set(lines, debt_accounts)
+        pending = lines.select { |l| l["group"] == "G7" && l["status"].nil? }
+        return if pending.empty?
+
+        currency = user.family.currency
+        nisab = cash_nisab(currency)
+        if nisab.nil?
+          pending.each do |line|
+            line["status"] = "DEFERRED_POLICY"
+            line["reason"] = "metal_price_unavailable"
+          end
+          return
+        end
+
+        cash_lines = pending.map { |l| Calculator::CashLine.new(key: l["key"], value: l["recorded_value"] && BigDecimal(l["recorded_value"]), currency: l["currency"]) }
+        outcome = @calculator.cash_set(lines: cash_lines, nisab: nisab, currency: currency, as_of: as_of,
+                                       points: cash_points(pending.map { |l| l["account_id"] }.uniq, nisab, cash_lines.sum(BigDecimal("0")) { |l| l.value || 0 }),
+                                       debt_recorded: debt_recorded?(debt_accounts, since: nil))
+        snapshot = outcome.to_snapshot.merge("nisab" => nisab.to_s("F"), "nisab_currency" => currency)
+        pending.each do |line|
+          line["status"] = outcome.status
+          line["reason"] = outcome.reason
+          line["calculation"] = snapshot
+        end
+        if outcome.status == "CALCULATED_DUE"
+          pending.each do |line|
+            line["zakat_amount"] = (BigDecimal(line["recorded_value"]) * policy.rate).to_s("F")
+            line["zakat_unit"] = currency
+          end
+        end
+        outcome
+      end
+
+      # The lower of the two metal nisabs, in the family currency.
+      def cash_nisab(currency)
+        return unless as_of == Date.current
+
+        per_gram = @prices.usd_per_gram
+        return if per_gram.nil?
+
+        usd = %w[gold silver].map do |metal|
+          grams = policy.gram_conversion_for(metal)
+          return nil if grams.nil?
+
+          policy.nisab_for(metal) * grams * per_gram.fetch(metal)
+        end.min
+
+        rate = currency == "USD" ? BigDecimal("1") : ExchangeRate.find_or_fetch_rate(from: "USD", to: currency, date: as_of)&.rate
+        rate && usd * rate.to_d
+      end
+
+      # Total cash over nisab, day by day, from the recorded balances. Today's
+      # nisab is used for the whole history because past prices are not kept.
+      def cash_points(account_ids, nisab, today_total)
+        daily = Balance.where(account_id: account_ids, date: (as_of - CASH_HISTORY_DAYS)..(as_of - 1)).group(:date).sum(:balance)
+        daily.map { |date, total| [ date, total / nisab ] } + [ [ as_of, today_total / nisab ] ]
+      end
+
       # Receivables recorded as other assets: classified, never valued here. A
       # fiat receivable waits on the fiat policy; any receivable needs its
       # period-by-period history (Calculator#receivable), which Sure does not
@@ -207,8 +273,9 @@ module Zakat
 
       # Metal obligations stay in metal units; nothing is summed across units
       # and no currency total is produced without a settlement policy.
-      def totals_for(lines, metal_outcome)
+      def totals_for(lines, metal_outcome, cash_outcome)
         {
+          "due_cash" => (cash_outcome&.status == "CALCULATED_DUE" ? { "amount" => cash_outcome.due.to_s("F"), "currency" => user.family.currency } : nil),
           "due_by_metal" => metal_outcome.due_by_metal.to_h { |metal, quantity| [ metal, { "quantity" => quantity.to_s("F"), "unit" => policy.classical_unit_for(metal) } ] },
           "status_counts" => lines.group_by { |l| l["status"] }.transform_values(&:size),
           "any_due" => lines.any? { |l| l["status"] == "CALCULATED_DUE" }

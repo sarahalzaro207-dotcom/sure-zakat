@@ -89,6 +89,7 @@ en:
       G4: Rental assets
       G5: Personal-use jewelry
       G6: Receivables
+      G7: Cash and bank balances
       none: Not yet classified
     hijri_date: "%{day} %{month} %{year} AH"
     hijri_months:
@@ -138,7 +139,9 @@ en:
       debt_allocation_incomplete: Some recorded debt has not been allocated to an asset group, so the deduction cannot be completed and no result is shown.
       debt_allocation_policy_missing: You have recorded debts in Sure. How debt is deducted from these assets has not been adopted as a policy yet, so no result is shown.
       digital_gold: Digital or tokenized gold is outside this release's scope. This is not a ruling that it is exempt.
-      fiat_cash: Cash and bank balances are deferred in this release. They are not exempt and are not included in this calculation.
+      fiat_cash: Cash held inside an investment account is deferred in this release. It is not exempt and is not included in this calculation.
+      cash_value_missing: The balance of this account is not recorded, so it cannot be measured against the nisab.
+      metal_price_unavailable: The gold and silver prices for the assessment day could not be fetched, so the cash nisab cannot be worked out. Prices are only available for the current date.
       fiat_conversion_policy_missing: Values in different currencies cannot be combined until a conversion policy is adopted.
       fiat_policy_missing: This is money owed to you in a currency. Currency amounts are deferred in this release.
       hawl_complete: One Hijri year has passed since the hawl started.
@@ -173,6 +176,7 @@ en:
       trade_value_or_share_missing: The trade value or your ownership share is missing.
       unsupported_account_type: This account type is not supported yet.
     result:
+      cash_label: Cash and bank balances
       account_value: Recorded value
       add_details: Add Zakat details
       amount:
@@ -202,7 +206,7 @@ en:
       edit_details: Edit Zakat details
       hawl_due: Hawl completes on %{date} (%{hijri})
       hawl_method: Calculated with the %{method} calendar.
-      metal_settlement_note: Amounts are shown in metal weight. Paying in cash needs a settlement policy that has not been adopted, so no cash amount is shown.
+      metal_settlement_note: Gold and silver are shown in weight. Paying them in cash would need a settlement policy that has not been adopted.
       owner: Assessed for %{name}
       policy_heading: Policy and sources
       policy_name: "%{name}, version %{version}"

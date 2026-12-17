@@ -337,4 +337,45 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     assert_equal "DEFERRED_HISTORICAL_CALCULATION", outcome.status
     assert_nil outcome.due
   end
+
+  CashLine = Zakat::Calculator::CashLine
+
+  def cash(value, key: "bank")
+    CashLine.new(key: key, value: BigDecimal(value), currency: "USD")
+  end
+
+  def cash_set(lines, points: [ [ AS_OF - 400, 2 ], [ AS_OF, 2 ] ], **options)
+    @calculator.cash_set(lines: lines, nisab: BigDecimal("600"), currency: "USD", points: points, as_of: AS_OF, **options)
+  end
+
+  test "cash below the nisab is not due" do
+    outcome = cash_set([ cash("599.99") ])
+
+    assert_equal "BELOW_NISAB", outcome.status
+  end
+
+  test "cash exactly at the nisab with a complete hawl owes 2.5%" do
+    outcome = cash_set([ cash("600") ], points: [ [ AS_OF - 400, 1 ], [ AS_OF, 1 ] ])
+
+    assert_equal "CALCULATED_DUE", outcome.status
+    assert_equal BigDecimal("15"), outcome.due
+  end
+
+  test "cash sums across accounts before the nisab test" do
+    outcome = cash_set([ cash("400", key: "a"), cash("400", key: "b") ])
+
+    assert_equal "CALCULATED_DUE", outcome.status
+    assert_equal BigDecimal("20"), outcome.due
+  end
+
+  test "cash in a different currency than the nisab is deferred, not converted" do
+    outcome = cash_set([ CashLine.new(key: "x", value: BigDecimal("5000"), currency: "EUR") ])
+
+    assert_equal [ "DEFERRED_POLICY", "fiat_conversion_policy_missing" ], [ outcome.status, outcome.reason ]
+  end
+
+  test "cash with no history above the nisab is deferred, and more than one hawl is deferred too" do
+    assert_equal "hawl_history_missing", cash_set([ cash("5000") ], points: []).reason
+    assert_equal "multiple_hawls_elapsed", cash_set([ cash("5000") ], points: [ [ TWO_HAWLS_AGO, 2 ], [ AS_OF, 2 ] ]).reason
+  end
 end

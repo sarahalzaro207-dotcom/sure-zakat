@@ -2,6 +2,7 @@ require "test_helper"
 
 class ZakatControllerTest < ActionDispatch::IntegrationTest
   setup do
+    Zakat::MetalPrices.any_instance.stubs(:usd_per_gram).returns(nil)
     sign_in @user = users(:family_admin)
     enable_preview!(@user)
   end
@@ -25,7 +26,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h2", text: I18n.t("zakat.result.summary_heading")
     assert_includes response.body, accounts(:depository).name
-    assert_includes response.body, I18n.t("zakat.reasons.fiat_cash")
+    assert_includes response.body, I18n.t("zakat.reasons.metal_price_unavailable")
     assert_includes response.body, I18n.t("zakat.result.disclaimer")
   end
 

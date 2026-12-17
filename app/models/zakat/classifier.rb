@@ -53,6 +53,8 @@ module Zakat
         else
           "fiat_cash"
         end
+        return result("G7", nil, nil) if reason == "fiat_cash" && policy.fiat_policy == "lowest_nisab"
+
         result(nil, "DEFERRED_POLICY", reason)
       end
 

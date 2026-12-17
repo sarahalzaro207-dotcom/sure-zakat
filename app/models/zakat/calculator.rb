@@ -197,6 +197,35 @@ module Zakat
       amount_outcome("CALCULATED_DUE", "hawl_complete", gross: gross, deducted: deducted, net: net, due: net * policy.rate, hawl: period)
     end
 
+    # G7 cash and bank balances, valued in one currency against a nisab that
+    # is already in that currency (the policy takes the lower of the gold and
+    # silver nisab at the day's price). points is the history of total cash
+    # over nisab as [date, ratio]; the hawl starts the last time it reached 1
+    # and restarted after any drop below. Recorded debt blocks the result,
+    # because no debt allocation policy is adopted. A year of history that
+    # Sure does not hold is deferred, never read as a full year.
+    CashLine = Data.define(:key, :value, :currency)
+
+    def cash_set(lines:, nisab:, currency:, points:, as_of:, debt_recorded: false)
+      return amount_outcome("DEFERRED_POLICY", "fiat_conversion_policy_missing") if lines.any? { |l| l.currency != currency }
+      return amount_outcome("INVALID_OR_INCOMPLETE_DATA", "cash_value_missing") if lines.any? { |l| l.value.nil? }
+
+      gross = lines.sum(ZERO) { |l| l.value }
+      return amount_outcome("DEFERRED_POLICY", "debt_allocation_policy_missing", gross: gross) if debt_recorded
+      return amount_outcome("BELOW_NISAB", "below_nisab", gross: gross, net: gross) if gross < nisab
+
+      state, start_on = Hawl.current_start(points)
+      return amount_outcome("DEFERRED_HISTORICAL_CALCULATION", "hawl_history_missing", gross: gross, net: gross) unless state == :started
+
+      period = Hawl.period_from(start_on, calendar: policy.calendar)
+      if multiple_hawls_elapsed?(period, as_of)
+        return amount_outcome("DEFERRED_HISTORICAL_CALCULATION", "multiple_hawls_elapsed", gross: gross, net: gross)
+      end
+      return amount_outcome("NOT_DUE_YET", "hawl_incomplete", gross: gross, net: gross, hawl: period) unless period.complete_on?(as_of)
+
+      amount_outcome("CALCULATED_DUE", "hawl_complete", gross: gross, net: gross, due: gross * policy.rate, hawl: period)
+    end
+
     # G6 receivable: Zakat for every past period, owed on recovery (S10).
     # Each period is computed on its own reconstructed base; a missing period
     # defers the whole result rather than multiplying today's principal.

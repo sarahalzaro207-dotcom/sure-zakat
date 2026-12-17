@@ -2,6 +2,7 @@ require "test_helper"
 
 class Zakat::AssessmentsControllerTest < ActionDispatch::IntegrationTest
   setup do
+    Zakat::MetalPrices.any_instance.stubs(:usd_per_gram).returns(nil)
     @owner = users(:family_admin)
     @member = users(:family_member)
     [ @owner, @member ].each do |user|

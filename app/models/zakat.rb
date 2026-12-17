@@ -28,10 +28,11 @@ module Zakat
   ].freeze
 
   # G1 savings metal, G2 trade assets, G3 personal/operating principal,
-  # G4 rental principal, G5 permissible personal-use jewelry, G6 receivables.
-  GROUPS = %w[G1 G2 G3 G4 G5 G6].freeze
+  # G4 rental principal, G5 permissible personal-use jewelry, G6 receivables,
+  # G7 cash and bank balances.
+  GROUPS = %w[G1 G2 G3 G4 G5 G6 G7].freeze
 
   # Groups whose items can carry an amount once their policies are documented;
   # an unresolved item here blocks the assessment rather than merely deferring it.
-  ASSESSABLE_GROUPS = %w[G1 G2 G6].freeze
+  ASSESSABLE_GROUPS = %w[G1 G2 G6 G7].freeze
 end
