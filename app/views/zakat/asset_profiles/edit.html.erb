@@ -1,0 +1,73 @@
+<% metal_capable = @account.accountable_type.in?(Zakat::AssetProfile::METAL_CAPABLE_TYPES) %>
+<% intention = @profile.trade_intention_at_acquisition %>
+<div class="max-w-2xl mx-auto space-y-4 pb-6 lg:pb-12">
+  <header>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+      <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+    </div>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle", name: @account.name) %></p>
+  </header>
+
+  <p class="text-sm text-secondary"><%= t(".intro") %></p>
+
+  <% if @profile.errors.any? %>
+    <%= render DS::Alert.new(message: @profile.errors.full_messages.to_sentence, variant: :error) %>
+  <% end %>
+
+  <%= styled_form_with model: @profile, url: zakat_asset_profile_path(@account.id), method: :patch, class: "space-y-4" do |f| %>
+    <%= render DS::Card.new(class: "gap-4") do %>
+      <h2 class="text-sm font-medium text-primary"><%= t(".general_heading") %></h2>
+
+      <%= f.select :purpose,
+                   Zakat::AssetProfile::PURPOSES.map { |p| [ t(".purposes.#{p}"), p ] },
+                   { include_blank: t(".not_set"), label: t(".purpose_label") } %>
+
+      <%= f.select :acquisition_method,
+                   Zakat::AssetProfile::ACQUISITION_METHODS.map { |m| [ t(".acquisition_methods.#{m}"), m ] },
+                   { include_blank: t(".not_set"), label: t(".acquisition_method_label") } %>
+
+      <%= f.select :trade_intention_at_acquisition,
+                   [ [ t(".trade_intentions.unknown"), "" ], [ t(".trade_intentions.true"), "true" ], [ t(".trade_intentions.false"), "false" ] ],
+                   { selected: intention.nil? ? "" : intention.to_s, label: t(".trade_intention_label") } %>
+
+      <%= f.number_field :ownership_percentage, step: "any", min: 0.0001, max: 100,
+                         label: t(".ownership_percentage_label"), help_text: t(".ownership_percentage_help") %>
+
+      <%= f.date_field :held_since, max: Date.current, label: t(".held_since_label"), help_text: t(".held_since_help") %>
+    <% end %>
+
+    <% if metal_capable %>
+      <%= render DS::Card.new(class: "gap-4") do %>
+        <h2 class="text-sm font-medium text-primary"><%= t(".metal_heading") %></h2>
+        <p class="text-sm text-secondary"><%= t(".metal_intro") %></p>
+
+        <%= f.select :metal,
+                     Zakat::AssetProfile::METALS.map { |m| [ t(".metals.#{m}"), m ] },
+                     { include_blank: t(".not_set"), label: t(".metal_label") } %>
+
+        <%= f.select :metal_form,
+                     Zakat::AssetProfile::METAL_FORMS.map { |m| [ t(".metal_forms.#{m}"), m ] },
+                     { include_blank: t(".not_set"), label: t(".metal_form_label") } %>
+
+        <%= f.select :weight_unit,
+                     Zakat::AssetProfile::WEIGHT_UNITS.map { |u| [ t(".weight_units.#{u}"), u ] },
+                     { include_blank: t(".not_set"), label: t(".weight_unit_label") } %>
+
+        <%= f.number_field :gross_weight, step: "any", min: 0, label: t(".gross_weight_label") %>
+        <%= f.number_field :non_metal_weight, step: "any", min: 0, label: t(".non_metal_weight_label"), help_text: t(".non_metal_weight_help") %>
+        <%= f.number_field :karat, step: "any", min: 0, max: 24, label: t(".karat_label"), help_text: t(".karat_help") %>
+        <%= f.number_field :fineness, step: "any", min: 0, max: 1, label: t(".fineness_label"), help_text: t(".fineness_help") %>
+      <% end %>
+    <% end %>
+
+    <% if @profile.errors.any? %>
+      <%= render DS::Alert.new(message: @profile.errors.full_messages.to_sentence, variant: :error) %>
+    <% end %>
+
+    <div class="flex items-center justify-between gap-3">
+      <%= render DS::Link.new(text: t(".back"), variant: "ghost", href: zakat_path) %>
+      <%= f.submit t(".save") %>
+    </div>
+  <% end %>
+</div>

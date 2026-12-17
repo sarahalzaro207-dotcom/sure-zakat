@@ -1,0 +1,56 @@
+<%# locals: (summary:) %>
+<% percent = summary[:fraction].present? ? BigDecimal(summary[:fraction]) * 100 : nil %>
+<% percent_text = percent && zakat_threshold_figure(percent, 100, precision: 2) %>
+<% percent_label = percent && t(summary[:verified_only] ? ".fraction_verified" : ".fraction", percentage: percent_text) %>
+<section class="space-y-2">
+  <h3 class="text-sm font-medium text-primary"><%= t(".heading") %></h3>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <%= render DS::Card.new(class: "gap-1") do %>
+      <p class="text-xs text-secondary"><%= t(summary[:verified_only] ? ".eligible_verified" : ".eligible") %></p>
+      <% if summary[:totals].empty? %>
+        <p class="text-xl font-semibold text-primary"><%= t(".not_determined") %></p>
+      <% else %>
+        <% summary[:totals].each do |metal, total| %>
+          <p class="text-xl font-semibold text-primary">
+            <%= zakat_quantity_beside_nisab(total["quantity"].to_s("F"), total["unit"], metal == "gold" ? summary[:gold_nisab] : summary[:silver_nisab]) %>
+            <span class="text-sm font-normal text-secondary"><%= t("zakat.asset_profiles.edit.metals.#{metal}") %></span>
+          </p>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <%= render DS::Card.new(class: "gap-1") do %>
+      <p class="text-xs text-secondary"><%= t(".nisab") %></p>
+      <p class="text-xl font-semibold text-primary">
+        <%= zakat_quantity(summary[:gold_nisab], "mithqal") %>
+        <span class="text-sm font-normal text-secondary"><%= t("zakat.asset_profiles.edit.metals.gold") %></span>
+      </p>
+      <p class="text-xs text-secondary"><%= t(".nisab_silver", silver: zakat_quantity(summary[:silver_nisab], "dirham")) %></p>
+    <% end %>
+
+    <%= render DS::Card.new(class: "gap-1") do %>
+      <p class="text-xs text-secondary"><%= t(".nisab_met") %></p>
+      <div class="flex items-center gap-3">
+        <% if percent %>
+          <%= render DS::ProgressRing.new(percent: percent, size: 40, stroke_width: 4, show_percent: false,
+                                          tone: summary[:nisab_state] == "met" ? :success : :neutral,
+                                          label: percent_label) %>
+        <% end %>
+        <div>
+          <p class="text-xl font-semibold text-primary">
+            <%= percent ? (summary[:verified_only] ? percent_label : "#{percent_text}%") : t(".not_determined") %>
+          </p>
+          <p class="text-xs text-secondary"><%= t(".nisab_states.#{summary[:nisab_state]}") %></p>
+        </div>
+      </div>
+    <% end %>
+
+    <%= render DS::Card.new(class: "gap-1") do %>
+      <p class="text-xs text-secondary"><%= t(".hawl_met") %></p>
+      <p class="text-xl font-semibold text-primary"><%= t(".hawl_states.#{summary[:hawl_state]}") %></p>
+      <% if summary[:hawl_start_on].present? %>
+        <p class="text-xs text-secondary"><%= t(summary[:hawl_state] == "partial" ? ".hawl_start_earliest" : ".hawl_start", date: l(Date.iso8601(summary[:hawl_start_on]), format: :long)) %></p>
+      <% end %>
+    <% end %>
+  </div>
+</section>

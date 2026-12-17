@@ -1,0 +1,52 @@
+<%# locals: (line:, editable: false) %>
+<% calculation = line["calculation"] || {} %>
+<% hawl = calculation["hawl"] %>
+<% amount = zakat_line_amount(line) %>
+<li>
+  <%= render DS::Disclosure.new(variant: :bare, body_class: nil) do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+        <div class="flex min-w-0 items-center gap-2">
+          <%= icon "chevron-right", size: "sm", class: "[details[open]>summary_&]:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-primary truncate"><%= line["name"] %></p>
+            <p class="text-xs text-secondary">
+              <%= t("accounts.types.#{line["account_type"].underscore}") %>
+              <% if line["group"].present? %>&middot; <%= zakat_group_label(line["group"]) %><% end %>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 pl-6 sm:pl-0">
+          <span class="text-sm text-secondary"><%= zakat_line_measure(line) %></span>
+          <% if amount %>
+            <span class="text-sm font-medium text-primary"><%= amount %></span>
+          <% end %>
+          <%= zakat_status_pill(line["status"]) %>
+        </div>
+      </div>
+    <% end %>
+
+    <div class="space-y-1 pb-3 pl-6 text-xs text-secondary">
+      <% if line["reason"].present? %>
+        <p class="text-sm text-secondary"><%= zakat_reason(line["reason"]) %></p>
+      <% end %>
+      <% if line["recorded_value"].present? %>
+        <p><%= t("zakat.result.account_value") %>: <%= zakat_money(line["recorded_value"], line["currency"]) %></p>
+      <% end %>
+      <% if line["ownership_percentage"].present? %>
+        <p><%= t("zakat.result.share", percentage: number_with_precision(BigDecimal(line["ownership_percentage"]), precision: 2, strip_insignificant_zeros: true)) %></p>
+      <% end %>
+      <% if hawl %>
+        <p><%= t("zakat.result.hawl_due", date: l(Date.iso8601(hawl["due_on"]), format: :long), hijri: zakat_hijri(hawl["due_hijri"])) %></p>
+        <p class="text-subdued"><%= t("zakat.result.hawl_method", method: zakat_calendar_label(hawl["calendar_method"])) %></p>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if editable && line["describable"] %>
+    <div class="pb-3 pl-6">
+      <% details_label = line["declaration"] ? t("zakat.result.edit_details") : t("zakat.result.add_details") %>
+      <%= render DS::Link.new(text: details_label, href: edit_zakat_asset_profile_path(line["account_id"]), variant: "outline", size: :sm, icon: "pencil") %>
+    </div>
+  <% end %>
+</li>

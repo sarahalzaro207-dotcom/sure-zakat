@@ -1,0 +1,4 @@
+<%# locals: (passages:, error:, query:) %>
+<%= turbo_frame_tag "zakat_sources_results", class: "group block", aria: { live: "polite" } do %>
+  <%= render "zakat/sources/results", passages: passages, error: error, query: query %>
+<% end %>

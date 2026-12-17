@@ -1,0 +1,176 @@
+<%# locals: (snapshot:, editable: false) %>
+<% sections = zakat_lines_by_section(snapshot) %>
+<% due_by_metal = snapshot.dig("totals", "due_by_metal") || {} %>
+<% policy = snapshot["policy"] || {} %>
+<% verdict = zakat_verdict(snapshot) %>
+<% metal_summary = zakat_metal_summary(snapshot) %>
+<% assessed = sections["calculated"] + sections["exempt"] %>
+<% attention = { "missing" => sections["needs_details"], "deferred" => sections["deferred"], "unsupported" => sections["out_of_scope"] } %>
+
+<%# Summary: the verdict and, only when calculated, the amount. %>
+<%= render DS::Card.new(class: "gap-3") do %>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-sm font-medium text-secondary"><%= t(".summary_heading") %></h2>
+    <%= render DS::Pill.new(label: t("zakat.verdicts.#{verdict}.label"), tone: ZakatHelper::ZAKAT_VERDICT_TONES.fetch(verdict),
+                            icon: ZakatHelper::ZAKAT_VERDICT_ICONS.fetch(verdict), size: :md) %>
+  </div>
+
+  <% if due_by_metal.any? %>
+    <ul class="flex flex-wrap gap-x-8 gap-y-2">
+      <% due_by_metal.each do |metal, due| %>
+        <li>
+          <p class="text-4xl font-semibold text-primary"><%= zakat_quantity(due["quantity"], due["unit"]) %></p>
+          <p class="text-sm text-secondary"><%= t("zakat.asset_profiles.edit.metals.#{metal}") %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-2xl font-semibold text-primary"><%= t(".amount.#{verdict}") %></p>
+  <% end %>
+
+  <p class="text-sm text-secondary"><%= t("zakat.verdicts.#{verdict}.description") %></p>
+
+  <% unless editable %>
+    <p class="text-xs text-subdued">
+      <%= t(".owner", name: snapshot.dig("owner", "name")) %>
+      &middot; <%= t(".assessed_on", date: l(Date.iso8601(snapshot["assessed_on"]), format: :long)) %>
+    </p>
+  <% end %>
+
+  <p class="text-xs text-subdued"><%= t(".disclaimer_short") %></p>
+<% end %>
+
+<%# Nisab and hawl at a glance; the workings are one click away. %>
+<% if metal_summary %>
+  <%= render "zakat/metal_summary", summary: metal_summary %>
+<% end %>
+
+<%= render DS::Disclosure.new(title: t(".details_toggle"), align: :left, variant: :card) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center gap-2 text-sm font-medium text-primary">
+      <%= icon "calculator" %>
+      <span><%= t(".details_toggle") %></span>
+    </div>
+  <% end %>
+  <div class="space-y-4 text-sm">
+    <div class="space-y-1">
+      <p class="text-primary"><%= t("zakat.completeness.#{snapshot["completeness"]}") %></p>
+      <p class="text-secondary"><%= t("zakat.completeness_help.#{snapshot["completeness"]}") %></p>
+    </div>
+
+    <% if metal_summary %>
+      <div class="space-y-2">
+        <p class="text-secondary"><%= t(".rate_note", rate: number_with_precision(BigDecimal(policy["rate"].to_s) * 100, precision: 2, strip_insignificant_zeros: true)) %></p>
+        <ul class="divide-y divide-subdued">
+          <% metal_summary[:lines].each do |line| %>
+            <% calculation = line["calculation"] || {} %>
+            <% hawl = calculation["hawl"] %>
+            <li class="py-2 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-medium text-primary"><%= line["name"] %></span>
+                <%= zakat_status_pill(line["status"]) %>
+              </div>
+              <% if calculation["classical_quantity"].present? %>
+                <p class="text-xs text-secondary">
+                  <%= t("zakat.metal_summary.pure_quantity", quantity: zakat_lot_quantity(calculation)) %>
+                  <% if calculation["nisab_fraction"].present? %>
+                    &middot; <%= t("zakat.metal_summary.fraction", percentage: zakat_nisab_percentage(calculation["nisab_fraction"])) %>
+                  <% end %>
+                  <% if (amount = zakat_line_amount(line)) %>
+                    &middot; <%= t("zakat.result.zakat_amount") %>: <%= amount %>
+                  <% end %>
+                </p>
+              <% end %>
+              <% if line["reason"].present? %>
+                <p class="text-xs text-secondary"><%= zakat_reason(line["reason"]) %></p>
+              <% end %>
+              <% if hawl %>
+                <p class="text-xs text-secondary"><%= t("zakat.result.hawl_due", date: l(Date.iso8601(hawl["due_on"]), format: :long), hijri: zakat_hijri(hawl["due_hijri"])) %></p>
+                <p class="text-xs text-subdued"><%= t("zakat.result.hawl_method", method: zakat_calendar_label(hawl["calendar_method"])) %></p>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+        <% if due_by_metal.any? %>
+          <p class="text-xs text-secondary"><%= t(".metal_settlement_note") %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <div class="space-y-2">
+      <p class="font-medium text-primary"><%= t(".debts_heading") %></p>
+      <% debts = snapshot["debts"] || [] %>
+      <% if debts.empty? %>
+        <p class="text-secondary"><%= t(".debts_none") %></p>
+      <% else %>
+        <ul class="divide-y divide-subdued">
+          <% debts.each do |debt| %>
+            <li class="flex items-center justify-between gap-3 py-2">
+              <span class="text-primary"><%= debt["name"] %> <span class="text-secondary">&middot; <%= t("accounts.types.#{debt["account_type"].underscore}") %></span></span>
+              <span class="text-primary"><%= zakat_money(debt["recorded_value"], debt["currency"]) %></span>
+            </li>
+          <% end %>
+        </ul>
+        <p class="text-xs text-secondary"><%= t(".debts_note") %></p>
+      <% end %>
+    </div>
+  </div>
+<% end %>
+
+<%# Assets the rules reached a result for. %>
+<% if assessed.any? %>
+  <%= render DS::Card.new(class: "gap-2") do %>
+    <h3 class="text-sm font-medium text-primary">
+      <%= t(".assessed_heading") %> <span class="text-subdued">&middot; <%= assessed.size %></span>
+    </h3>
+    <ul class="divide-y divide-subdued">
+      <% assessed.each do |line| %>
+        <%= render "zakat/line", line: line, editable: editable %>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>
+
+<%# Missing details are the user's to fix; deferred and unsupported items wait on the release. %>
+<% if attention.values.any?(&:any?) %>
+  <%= render DS::Card.new(class: "gap-4") do %>
+    <h3 class="text-sm font-medium text-primary"><%= t(".attention_heading") %></h3>
+    <% attention.each do |kind, lines| %>
+      <% next if lines.empty? %>
+      <section class="space-y-1">
+        <div class="flex items-center gap-2">
+          <%= icon ZakatHelper::ZAKAT_ATTENTION_ICONS.dig(kind, :icon), size: "sm", color: ZakatHelper::ZAKAT_ATTENTION_ICONS.dig(kind, :color) %>
+          <h4 class="text-sm font-medium text-primary"><%= t(".attention.#{kind}.title") %> <span class="text-subdued">&middot; <%= lines.size %></span></h4>
+        </div>
+        <p class="text-xs text-secondary"><%= t(".attention.#{kind}.help") %></p>
+        <ul class="divide-y divide-subdued">
+          <% lines.each do |line| %>
+            <%= render "zakat/line", line: line, editable: editable %>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% end %>
+<% end %>
+
+<%# Disclaimer, policy and sources stay available without leading the page. %>
+<%= render DS::Disclosure.new(title: t(".policy_heading"), align: :left, variant: :card) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center gap-2 text-sm font-medium text-primary">
+      <%= icon "book-open" %>
+      <span><%= t(".policy_heading") %></span>
+    </div>
+  <% end %>
+  <div class="space-y-3 text-sm">
+    <%= render DS::Alert.new(message: t(".disclaimer"), variant: :warning) %>
+    <p class="text-secondary"><%= t(".policy_name", name: zakat_policy_label(policy["id"]), version: policy["version"]) %></p>
+    <ul class="space-y-1">
+      <% zakat_policy_sources(policy).each do |key, source| %>
+        <li>
+          <span class="text-secondary"><%= key %></span>
+          <%= link_to source["title"], source["url"], class: "text-primary underline", target: "_blank", rel: "noopener noreferrer" %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
